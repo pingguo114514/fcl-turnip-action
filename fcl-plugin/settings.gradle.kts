@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "BannersFCLDriverPlugin"
+rootProject.name = "fcl-turnip-action-plugin"
 include(":app")

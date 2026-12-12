@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace = "com.mio.plugin.renderer"
+    namespace = "com.fclturnip.action"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.mio.plugin.renderer"
+        applicationId = "com.fclturnip.action"
         minSdk = 26
         targetSdk = 34
         versionCode = providers.environmentVariable("FCL_VERSION_CODE").orElse("1").get().toInt()
@@ -22,8 +22,8 @@ android {
 
             // Every value below is injected by .github/scripts/build_fcl_plugin.sh, so one template
             // produces one APK per driver variant without editing the project.
-            val displayName = providers.environmentVariable("FCL_DRIVER_NAME").orElse("Banners Turnip")
-            val idSuffix = providers.environmentVariable("FCL_APPLICATION_ID_SUFFIX").orElse("banners")
+            val displayName = providers.environmentVariable("FCL_DRIVER_NAME").orElse("FCL Turnip driver")
+            val idSuffix = providers.environmentVariable("FCL_APPLICATION_ID_SUFFIX").orElse("plugin")
 
             // Quoted so AAPT keeps the whole string (names contain spaces and parentheses).
             resValue("string", "app_name", "\"${displayName.get()}\"")

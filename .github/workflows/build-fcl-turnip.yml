@@ -1,19 +1,18 @@
-name: Build Turnip (Combined)
+name: Build FCL Turnip plugins
 
 # One release per build: every driver variant is compiled from the same Mesa commit, packaged into a
 # FoldCraftLauncher driver-plugin APK, verified, and published as a GitHub release.
 #
 # The Android (bionic) build of each variant is the only thing that ships: it is both the driver and
-# the library inside the APK. Platforms this fork does not publish (Bannerlator Wayland containers,
-# the Linux/glibc Steam runtime, AdrenoTools ZIPs) are not built at all.
+# the library inside the APK. Nothing else (AdrenoTools ZIPs, Wayland buffers, glibc ICDs) is built.
 
 on:
   workflow_dispatch:
     inputs:
-      dry_run:
-        description: "Build and verify every APK and write the release body, but publish nothing (no tag, no release)"
+      release:
+        description: "Publish the APKs as a GitHub release (off = build and verify only, nothing is tagged or published)"
         type: boolean
-        default: false
+        default: true
       mesa_commit:
         description: "Full 40-hex Mesa commit to build (empty = mesa/mesa main HEAD)"
         type: string
@@ -25,7 +24,7 @@ permissions:
 # One release run at a time, so the -rN counter the resolve job picks is still free when the
 # release job publishes. A newer queued run replaces an older queued one (it builds a newer Mesa).
 concurrency:
-  group: turnip-combined-${{ inputs.dry_run && 'dry-run' || 'release' }}
+  group: fcl-turnip-action-${{ inputs.release && 'release' || 'verify-only' }}
   cancel-in-progress: false
 
 jobs:
@@ -46,7 +45,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INPUT_COMMIT: ${{ inputs.mesa_commit }}
-          DRY_RUN: ${{ inputs.dry_run }}
+          RELEASE: ${{ inputs.release }}
         run: |
           if [ -n "$INPUT_COMMIT" ] && ! [[ "$INPUT_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::mesa_commit must be a full 40-hex commit"; exit 1
@@ -100,8 +99,8 @@ jobs:
           printf '%s\n' "$VULKAN_VERSION" > release-info/vulkan_version.txt
           # The driver name users see in the launcher, kept identical to what an AdrenoTools app would
           # show for the same build: it is baked into both meta.json and the APK manifest.
-          AIO_STEM="Turnip-${TAG}-Banners-AIO"
-          AIO_META="Banners-AIO (all SoC) ${TAG}"
+          AIO_STEM="Turnip-${TAG}-AIO"
+          AIO_META="AIO (all SoC) ${TAG}"
           printf '%s\n' "$AIO_STEM"       > release-info/aio_stem.txt
           printf '%s\n' "$AIO_META"       > release-info/aio_meta.txt
           echo "aio_stem=${AIO_STEM}" >> "$GITHUB_OUTPUT"
@@ -110,7 +109,7 @@ jobs:
           echo "commit=${GITHASH_FULL}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "day_num=${DAY_NUM}" >> "$GITHUB_OUTPUT"
-          echo "Mesa ${MESA_VERSION} ${GITHASH_FULL} (${COMMIT_DATE}) — tag ${TAG}, ${VULKAN_VERSION}, dry_run=${DRY_RUN:-false}"
+          echo "Mesa ${MESA_VERSION} ${GITHASH_FULL} (${COMMIT_DATE}) — tag ${TAG}, ${VULKAN_VERSION}, release=${RELEASE:-true}"
 
       - name: Upload release info
         uses: actions/upload-artifact@v4
@@ -155,14 +154,14 @@ jobs:
             extra_patch: ""
             extra_script: "patches/8g2_oneui.py"
             meta_desc: "Standard A6xx/A7xx driver with the Adreno 740 (Snapdragon 8 Gen 2) UBWC flag hint turned on, to match newer system drivers such as Samsung One UI and stop UI glitches and flicker. Only for 8 Gen 2 devices on newer firmware; on others it causes the glitch. All other GPUs unaffected."
-          # Banners-AIO: one driver for every Adreno. The A8xx recipe plus the A722 entry; the gates keep the
+          # AIO: one driver for every Adreno. The A8xx recipe plus the A722 entry; the gates keep the
           # A8xx-wide changes on A8xx chips, the fixes are each limited to their GPUs (patches/one/).
           - variant: aio
             suffix: ""
             id_suffix: aio
             extra_patch: "patches/a8xx_gen8.patch"
             extra_script: "patches/a825_entry.py:patches/a710-720.py:patches/one/one_gpu_gates.py:patches/one/one_fixes.py:patches/a8xx_no_double_threadsize.py:patches/mr46926_d32s8_narrow.py"
-            meta_desc: "Banners-AIO: one Turnip driver for every Adreno (6xx, 7xx, 710/720/722, 8xx). Each GPU family keeps its own fixes."
+            meta_desc: "AIO (all SoC): one Turnip driver for every Adreno (6xx, 7xx, 710/720/722, 8xx). Each GPU family keeps its own fixes."
 
     steps:
       - name: Checkout
@@ -406,7 +405,7 @@ jobs:
           cat release_body.md
           echo "================ assets ================"
           cat release_assets.txt
-          { echo "## Release body (${{ inputs.dry_run && 'dry run: NOT published' || 'to publish' }})"; echo; cat release_body.md; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## Release body (${{ inputs.release && 'to publish' || 'build and verify only: NOT published' }})"; echo; cat release_body.md; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload release body
         if: always()
@@ -420,7 +419,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Create release
-        if: ${{ !inputs.dry_run }}
+        if: ${{ inputs.release }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -432,6 +431,6 @@ jobs:
           mapfile -t ASSETS < release_assets.txt
           gh release create "$TAG" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Turnip FCL plugins ${TAG}" \
+            --title "FCL Turnip ${TAG}" \
             --notes-file release_body.md \
             "${ASSETS[@]}"

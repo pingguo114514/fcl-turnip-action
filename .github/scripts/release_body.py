@@ -21,20 +21,16 @@ MESA_URL = "https://gitlab.freedesktop.org/mesa/mesa/-/commit/"
 
 # variant, label, GPUs, APK name suffix, short note
 DRIVERS = [
-    ("regular", "Standard", "Adreno 6xx / 7xx (Snapdragon 8 Gen 3 and older)", "",
-     "Plain Mesa main, no GPU-specific patches. The safe default for anything that is not an 8 Elite "
-     "or an A710/A720/A722."),
-    ("a8xx", "A8xx", "Adreno 810 / 812 / 825 / 829 / 830 / 840 / 850 (Snapdragon 8 Elite)", "-A8xx",
-     "The turnip/gen8 A8xx stack plus mesh-shader / wave32 emulation and the A8xx hang fixes. Experimental."),
+    ("regular", "Standard", "Adreno 6xx / 7xx（骁龙 8 Gen 3 及更早）", "",
+     "纯 Mesa main，不带 GPU 专属补丁。除了 8 Elite 和 710/720/722 之外的设备都先用它。"),
+    ("a8xx", "A8xx", "Adreno 810 / 812 / 825 / 829 / 830 / 840 / 850（骁龙 8 Elite 系）", "-A8xx",
+     "turnip/gen8 的 A8xx 协议栈，加上 mesh shader / wave32 模拟和 A8xx 的修 hang 补丁。实验性。"),
     ("710-720-test", "A710 / A720 / A722", "Adreno 710 / 720 / 722", "-710-720-Test",
-     "Hardware-captured registers for GPUs Mesa has no upstream support for yet. Unverified on real "
-     "hardware — try `TU_DEBUG=sysmem` if it glitches."),
-    ("8g2-oneui", "8 Gen 2 One UI", "Adreno 740 (Snapdragon 8 Gen 2) on newer firmware", "-8G2-OneUI",
-     "Only for 8 Gen 2 devices whose UI glitches or flickers with the Standard driver (Samsung One UI). "
-     "On other 8 Gen 2 devices it causes that glitch."),
-    ("aio", "Banners-AIO", "Every Adreno: 6xx, 7xx, 710 / 720 / 722, 8xx", "-Banners-AIO",
-     "The A8xx recipe plus the A722 entry in one driver, every change gated to the GPUs it is for. "
-     "One APK for any Adreno."),
+     "上游还没支持的 GPU，用硬件抓出来的寄存器值补上。未在真机验证 —— 花屏就试 `TU_DEBUG=sysmem`。"),
+    ("8g2-oneui", "8 Gen 2 One UI", "Adreno 740（骁龙 8 Gen 2，新固件）", "-8G2-OneUI",
+     "只给用 Standard 时系统 UI 花屏、闪烁的 8 Gen 2 设备（如三星 One UI）；其它 8 Gen 2 用它会反而出现这个毛病。"),
+    ("aio", "AIO", "所有 Adreno：6xx、7xx、710 / 720 / 722、8xx", "-AIO",
+     "A8xx 配方 + A722 条目合成的一个驱动，每项改动只对自己那档 GPU 生效。任何 Adreno 装这一个就行。"),
 ]
 
 
@@ -88,19 +84,19 @@ def main():
         rep = reports.get(f"report-fcl-{variant}.json")
         why = ""
         if not os.path.isfile(path):
-            why = "did not build"
+            why = "未构建"
         elif rep is None:
-            why = "no verification report"
+            why = "没有校验报告"
         elif not rep.get("verified"):
-            why = "failed verification"
+            why = "校验未通过"
         elif rep.get("mesa_commit") != githash_full:
-            why = f"built Mesa {str(rep.get('mesa_commit'))[:10]}, not this release's commit"
+            why = f"构建的是 Mesa {str(rep.get('mesa_commit'))[:10]}，不是本次发布的提交"
         elif rep.get("sha256") != sha256(path):
-            why = "APK differs from the verified one"
+            why = "APK 与校验过的文件不一致"
         if why:
             missing.append((label, why))
-            rows.append(f"| **{label}** | {gpus} | ❌ not published | — |")
-            print(f"{name}: NOT INCLUDED ({why})")
+            rows.append(f"| **{label}** | {gpus} | ❌ 未发布 | — |")
+            print(f"{name}: 未包含（{why}）")
             continue
         size = os.path.getsize(path) / (1024 * 1024)
         assets.append(path)
@@ -109,19 +105,18 @@ def main():
 
     out = []
     w = out.append
-    w(f"# Turnip FCL plugins {tag}")
+    w(f"# FCL Turnip {tag}")
     w("")
-    w(f"Mesa **{mesa}** · commit [`{githash}`]({MESA_URL}{githash_full}) ({commit_date}) · {vulkan}")
+    w(f"Mesa **{mesa}** · 提交 [`{githash}`]({MESA_URL}{githash_full})（{commit_date}）· {vulkan}")
     w("")
     w(f"> `{commit_title}`")
     w("")
-    w("Each APK is a [FoldCraftLauncher](https://github.com/FCL-Team/FoldCraftLauncher) driver plugin "
-      "containing this repo's Turnip build for one GPU family: install it, then pick the driver in FCL "
-      "under *版本设置 → 驱动*. Built automatically from `mesa/main`.")
+    w("每个 APK 是一个 FoldCraftLauncher 驱动插件，里面是这个仓库为某一档 GPU 编的 Turnip。"
+      "装好后在 FCL 的「版本设置 → 驱动」里选中它即可；由 `fcl-turnip-action` 从 `mesa/main` 构建。")
     w("")
-    w("### Downloads")
+    w("### 下载")
     w("")
-    w("| Driver | GPUs | APK | Size |")
+    w("| 驱动 | 适配 GPU | APK | 大小 |")
     w("| :--- | :--- | :--- | :--- |")
     out.extend(rows)
     w("")
@@ -130,36 +125,23 @@ def main():
         for label, why in missing:
             by_reason.setdefault(why, []).append(label)
         for why, labels in by_reason.items():
-            w(f"> ❌ {', '.join('**' + l + '**' for l in labels)} — {why}. "
-              "The APKs above are unaffected.")
+            w(f"> ❌ {'、'.join('**' + l + '**' for l in labels)}：{why}。其余 APK 不受影响。")
         w("")
 
-    w("### Install")
+    w("### 安装")
     w("")
-    w("1. Download the APK for your GPU and install it. Android asks to allow installs from this "
-      "source; the package is a plugin, it does not open a game by itself.")
-    w("2. In FCL open *版本设置 → 驱动* and select the driver. It is listed under the name on its "
-      f"APK, e.g. `Banners-AIO (all SoC) {tag}`.")
-    w("3. Launch a game with Vulkan. FCL checks the driver before launch and falls back to the system "
-      "driver, with a message, if it cannot initialise.")
+    w("1. 下载对应 GPU 的 APK 安装。系统会提示允许安装未知来源；它是插件，不会自己启动游戏。")
+    w(f"2. 在 FCL 打开「版本设置 → 驱动」并选中该驱动，列表里的名字就是 APK 里的驱动名，例如 `AIO (all SoC) {tag}`。")
+    w("3. 用 Vulkan 启动游戏。驱动初始化失败时，FCL 会回落系统驱动并给出提示。")
     w("")
-    w("### Which one?")
+    w("### 选哪个")
     w("")
-    w("- **Banners-AIO** — one APK for every Adreno. Each GPU family keeps its own changes (the A8xx "
-      "recipe only on A8xx chips, the A722 registers only on the A722). If you are unsure, take this.")
+    w("- **AIO** — 一个 APK 覆盖所有 Adreno。每档 GPU 只套用属于自己的改动（A8xx 的配方只在 A8xx 芯片上"
+      "生效，A722 的寄存器只在 A722 上生效）。不确定就用它。")
     for _v, label, _g, _s, note in DRIVERS:
-        if label == "Banners-AIO":
+        if label == "AIO":
             continue
         w(f"- **{label}** — {note}")
-    w("")
-    w("### Notes")
-    w("")
-    w("- **Turn BCn emulation off** in the app's settings: these drivers read BCn-compressed textures "
-      "on the GPU, so the setting only adds work.")
-    w("- Tips: `TU_DEBUG=sysmem` if an A8xx or A710/A720/A722 looks glitchy; `TU_DEBUG=deck_emu` if a "
-      "game will not start.")
-    w("- The APK carries a stripped AArch64 bionic `libvulkan_freedreno.so` built by this repo. No "
-      "root, no system driver is replaced.")
     w("")
 
     with open(a.out, "w") as f:
