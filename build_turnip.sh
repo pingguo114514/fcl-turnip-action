@@ -52,11 +52,18 @@ prepare_workdir(){
 		return
 	fi
 
-	echo "Downloading android-ndk from google server..."
-	curl -sL https://dl.google.com/android/repository/"$ndkver"-linux.zip --output "$ndkver"-linux.zip &> /dev/null
+	# The CI caches the extracted toolchain (actions/cache, key ndk-<version>): when it is
+	# already there, neither the ~1 GB download nor the unzip runs.
+	if [ -d "$workdir/$ndkver/toolchains/llvm/prebuilt/linux-x86_64/bin" ]; then
+		echo -e "$green - using $ndkver from cache $nocolor"
+	else
+		echo "Downloading android-ndk from google server..."
+		curl -sL https://dl.google.com/android/repository/"$ndkver"-linux.zip --output "$ndkver"-linux.zip &> /dev/null
 
-	echo "Extracting android-ndk..."
-	unzip -q "$ndkver"-linux.zip &> /dev/null
+		echo "Extracting android-ndk..."
+		unzip -q "$ndkver"-linux.zip &> /dev/null
+		rm -f "$ndkver"-linux.zip
+	fi
 
 	echo "Downloading mesa source..."
 	git clone $mesasrc --depth=1 -b main $srcfolder

@@ -22,17 +22,11 @@ MESA_URL = "https://gitlab.freedesktop.org/mesa/mesa/-/commit/"
 # variant, label, GPUs, APK name suffix, short note
 # 顺序即表里的顺序：第一个是不带后缀的默认驱动。
 DRIVERS = [
-    ("aio", "默认（推荐）", "所有 Adreno：6xx、7xx、710 / 720 / 722、8xx", "",
-     "每档 GPU 只套用属于自己的改动（A8xx 的配方只在 A8xx 芯片上生效，A722 的寄存器只在 A722 上生效）。"
-     "任何 Adreno 装这一个就行，不确定选哪个也用它。"),
-    ("a8xx", "A8xx", "Adreno 810 / 812 / 825 / 829 / 830 / 840 / 850（骁龙 8 Elite 系）", "-A8xx",
-     "turnip/gen8 的 A8xx 协议栈，加上 mesh shader / wave32 模拟和 A8xx 的修 hang 补丁。实验性。"),
-    ("710-720-test", "A710 / A720 / A722", "Adreno 710 / 720 / 722", "-710-720-Test",
-     "上游还没支持的 GPU，用硬件抓出来的寄存器值补上。未在真机验证 —— 花屏就试 `TU_DEBUG=sysmem`。"),
-    ("8g2-oneui", "8 Gen 2 One UI", "Adreno 740（骁龙 8 Gen 2，新固件）", "-8G2-OneUI",
-     "只给用默认驱动时系统 UI 花屏、闪烁的 8 Gen 2 设备（如三星 One UI）；其它 8 Gen 2 用它会反而出现这个毛病。"),
-    ("regular", "Vanilla", "Adreno 6xx / 7xx（骁龙 8 Gen 3 及更早）", "-Vanilla",
-     "纯上游 Mesa main，只带公共修复，不带任何 GPU 专属改动。**如果你不知道你在做什么，不要使用这个。**"),
+    ("aio", "默认（推荐）", "所有 Adreno：6xx、7xx、710 / 720 / 722、8xx", ""),
+    ("a8xx", "A8xx", "Adreno 810 / 812 / 825 / 829 / 830 / 840 / 850（骁龙 8 Elite 系）", "-A8xx"),
+    ("710-720-test", "A710 / A720 / A722", "Adreno 710 / 720 / 722", "-710-720-Test"),
+    ("8g2-oneui", "8 Gen 2 One UI", "Adreno 740（骁龙 8 Gen 2，新固件）", "-8G2-OneUI"),
+    ("regular", "Vanilla", "Adreno 6xx / 7xx（骁龙 8 Gen 3 及更早）", "-Vanilla"),
 ]
 
 
@@ -80,7 +74,7 @@ def main():
                     pass
 
     assets, rows, missing = [], [], []
-    for variant, label, gpus, suffix, _note in DRIVERS:
+    for variant, label, gpus, suffix in DRIVERS:
         name = f"FCL-{tag}{suffix}.apk"
         path = os.path.join(a.apks, name)
         rep = reports.get(f"report-fcl-{variant}.json")
@@ -113,10 +107,6 @@ def main():
     w("")
     w(f"> `{commit_title}`")
     w("")
-    w("每个 APK 是一个 FoldCraftLauncher 驱动插件。**不带后缀的那个是默认驱动，任何 Adreno 装它就行**；"
-      "带后缀的是给特定 GPU 系的备选。装好后在 FCL 的「版本设置 → 驱动」里选中即可，"
-      "由 `fcl-turnip-action` 从 `mesa/main` 构建。")
-    w("")
     w("### 下载")
     w("")
     w("| 驱动 | 适配 GPU | APK | 大小 |")
@@ -130,19 +120,6 @@ def main():
         for why, labels in by_reason.items():
             w(f"> ❌ {'、'.join('**' + l + '**' for l in labels)}：{why}。其余 APK 不受影响。")
         w("")
-
-    w("### 安装")
-    w("")
-    w("1. 下载对应 GPU 的 APK 安装。系统会提示允许安装未知来源；它是插件，不会自己启动游戏。")
-    w(f"2. 在 FCL 打开「版本设置 → 驱动」并选中该驱动，列表里的名字就是 APK 里的驱动名，"
-      f"默认那个叫 `Turnip {tag}`。")
-    w("3. 用 Vulkan 启动游戏。驱动初始化失败时，FCL 会回落系统驱动并给出提示。")
-    w("")
-    w("### 选哪个")
-    w("")
-    for _v, label, _g, _s, note in DRIVERS:
-        w(f"- **{label}** — {note}")
-    w("")
 
     with open(a.out, "w") as f:
         f.write("\n".join(out))
