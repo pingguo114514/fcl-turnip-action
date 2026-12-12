@@ -1,1 +1,9 @@
+
 turnip_workdir
+fcl-plugin/app/build
+fcl-plugin/app/src/main/jniLibs
+fcl-plugin/.gradle
+fcl-plugin/build
+fcl-plugin/local.properties
+__pycache__/
+*.pyc

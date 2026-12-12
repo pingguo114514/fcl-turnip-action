@@ -1,0 +1,2 @@
+# The Gradle wrapper is checked out on Windows too; a CRLF shebang makes it unrunnable in CI.
+gradlew text eol=lf
