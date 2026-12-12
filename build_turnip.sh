@@ -184,7 +184,7 @@ EOF
 	echo "Making the archive..."
 	cd /tmp/turnip-$1/lib
 
-	_meta_name="${META_NAME:-Mesa Turnip v${BUILD_VERSION}-${GITHASH}}"
+	_meta_name="${META_NAME:-Turnip v${BUILD_VERSION}-${GITHASH}}"
 	_meta_desc="${META_DESC:-A6xx/A7xx Turnip driver from Mesa main (git ${GITHASH}). KGSL build. A8xx experimental.}"
 	_zip_suffix="${BUILD_SUFFIX:+-${BUILD_SUFFIX}}"
 	_zip_name="mesa-turnip-$1${_zip_suffix}-V${BUILD_VERSION}.zip"

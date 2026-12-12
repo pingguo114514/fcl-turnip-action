@@ -36,8 +36,6 @@ jobs:
     outputs:
       commit: ${{ steps.r.outputs.commit }}
       tag: ${{ steps.r.outputs.tag }}
-      aio_stem: ${{ steps.r.outputs.aio_stem }}
-      aio_meta: ${{ steps.r.outputs.aio_meta }}
       day_num: ${{ steps.r.outputs.day_num }}
     steps:
       - name: Resolve Mesa commit and release tag
@@ -97,15 +95,6 @@ jobs:
           printf '%s\n' "$COMMIT_DATE"    > release-info/commit_date.txt
           printf '%s\n' "$COMMIT_TITLE"   > release-info/commit_title.txt
           printf '%s\n' "$VULKAN_VERSION" > release-info/vulkan_version.txt
-          # The driver name users see in the launcher, kept identical to what an AdrenoTools app would
-          # show for the same build: it is baked into both meta.json and the APK manifest.
-          AIO_STEM="Turnip-${TAG}-AIO"
-          AIO_META="AIO (all SoC) ${TAG}"
-          printf '%s\n' "$AIO_STEM"       > release-info/aio_stem.txt
-          printf '%s\n' "$AIO_META"       > release-info/aio_meta.txt
-          echo "aio_stem=${AIO_STEM}" >> "$GITHUB_OUTPUT"
-          echo "aio_meta=${AIO_META}" >> "$GITHUB_OUTPUT"
-
           echo "commit=${GITHASH_FULL}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "day_num=${DAY_NUM}" >> "$GITHUB_OUTPUT"
@@ -131,8 +120,8 @@ jobs:
         # becomes the APK's applicationId suffix so several plugin APKs install side by side.
         include: &drivers
           - variant: regular
-            suffix: ""
-            id_suffix: standard
+            suffix: "-Vanilla"
+            id_suffix: vanilla
             extra_patch: ""
             extra_script: "patches/mr46926_d32s8_narrow.py"
             meta_desc: ""
@@ -154,14 +143,14 @@ jobs:
             extra_patch: ""
             extra_script: "patches/8g2_oneui.py"
             meta_desc: "Standard A6xx/A7xx driver with the Adreno 740 (Snapdragon 8 Gen 2) UBWC flag hint turned on, to match newer system drivers such as Samsung One UI and stop UI glitches and flicker. Only for 8 Gen 2 devices on newer firmware; on others it causes the glitch. All other GPUs unaffected."
-          # AIO: one driver for every Adreno. The A8xx recipe plus the A722 entry; the gates keep the
-          # A8xx-wide changes on A8xx chips, the fixes are each limited to their GPUs (patches/one/).
+          # The default driver: one for every Adreno. The A8xx recipe plus the A722 entry; the gates
+          # keep the A8xx-wide changes on A8xx chips, the fixes are each limited to their GPUs.
           - variant: aio
             suffix: ""
             id_suffix: aio
             extra_patch: "patches/a8xx_gen8.patch"
             extra_script: "patches/a825_entry.py:patches/a710-720.py:patches/one/one_gpu_gates.py:patches/one/one_fixes.py:patches/a8xx_no_double_threadsize.py:patches/mr46926_d32s8_narrow.py"
-            meta_desc: "AIO (all SoC): one Turnip driver for every Adreno (6xx, 7xx, 710/720/722, 8xx). Each GPU family keeps its own fixes."
+            meta_desc: "Default: one Turnip driver for every Adreno (6xx, 7xx, 710/720/722, 8xx). Each GPU family keeps its own fixes."
 
     steps:
       - name: Checkout
@@ -191,13 +180,12 @@ jobs:
         id: names
         env:
           TAG: ${{ needs.resolve.outputs.tag }}
-          AIO_STEM: ${{ needs.resolve.outputs.aio_stem }}
-          AIO_META: ${{ needs.resolve.outputs.aio_meta }}
-          VARIANT: ${{ matrix.variant }}
           SUFFIX: ${{ matrix.suffix }}
         run: |
-          if [ "$VARIANT" = aio ]; then Z="${AIO_STEM}.zip"; M="${AIO_META}"
-          else Z="Turnip-${TAG}${SUFFIX}.zip"; M="Mesa Turnip ${TAG}${SUFFIX}"; fi
+          # The all-SoC driver is the default one, so it carries no suffix: FCL-<tag>.apk, listed in
+          # the launcher as "Turnip <tag>". Everything else is suffixed by what it changes.
+          Z="Turnip-${TAG}${SUFFIX}.zip"
+          M="Turnip ${TAG}${SUFFIX}"
           echo "zip=$Z" >> "$GITHUB_OUTPUT"
           echo "meta=$M" >> "$GITHUB_OUTPUT"
           echo "$Z | $M"
