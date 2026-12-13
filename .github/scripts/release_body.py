@@ -23,10 +23,10 @@ MESA_URL = "https://gitlab.freedesktop.org/mesa/mesa/-/commit/"
 # 顺序即表里的顺序：第一个是不带后缀的默认驱动。
 DRIVERS = [
     ("aio", "默认（推荐）", "所有 Adreno：6xx、7xx、710 / 720 / 722、8xx", ""),
-    ("a8xx", "A8xx", "Adreno 810 / 812 / 825 / 829 / 830 / 840 / 850（骁龙 8 Elite 系）", "-A8xx"),
+    ("a8xx", "A8xx", "Adreno 810 / 812 / 825 / 829 / 830 / 840 / 850", "-A8xx"),
     ("710-720-test", "A710 / A720 / A722", "Adreno 710 / 720 / 722", "-710-720-Test"),
     ("8g2-oneui", "8 Gen 2 One UI", "Adreno 740（骁龙 8 Gen 2，新固件）", "-8G2-OneUI"),
-    ("regular", "Vanilla", "Adreno 6xx / 7xx（骁龙 8 Gen 3 及更早）", "-Vanilla"),
+    ("regular", "Vanilla", "Adreno 6xx / 7xx", "-Vanilla"),
 ]
 
 
@@ -75,7 +75,7 @@ def main():
 
     assets, rows, missing = [], [], []
     for variant, label, gpus, suffix in DRIVERS:
-        name = f"FCL-{tag}{suffix}.apk"
+        name = f"Turnip-{tag}{suffix}.apk"
         path = os.path.join(a.apks, name)
         rep = reports.get(f"report-fcl-{variant}.json")
         why = ""
@@ -101,8 +101,6 @@ def main():
 
     out = []
     w = out.append
-    w(f"# FCL Turnip {tag}")
-    w("")
     w(f"Mesa **{mesa}** · 提交 [`{githash}`]({MESA_URL}{githash_full})（{commit_date}）· {vulkan}")
     w("")
     w(f"> `{commit_title}`")

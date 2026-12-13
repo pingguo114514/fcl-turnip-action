@@ -111,7 +111,7 @@ jobs:
   # with the exact recipe each variant has always used.
   build:
     runs-on: ubuntu-latest
-    needs: resolve
+    needs: [resolve, warm]
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -190,7 +190,7 @@ jobs:
           TAG: ${{ needs.resolve.outputs.tag }}
           SUFFIX: ${{ matrix.suffix }}
         run: |
-          # The all-SoC driver is the default one, so it carries no suffix: FCL-<tag>.apk, listed in
+          # The all-SoC driver is the default one, so it carries no suffix: Turnip-<tag>.apk, listed
           # the launcher as "Turnip <tag>". Everything else is suffixed by what it changes.
           Z="Turnip-${TAG}${SUFFIX}.zip"
           M="Turnip ${TAG}${SUFFIX}"
@@ -250,11 +250,66 @@ jobs:
           path: report-driver-*.json
           if-no-files-found: error
 
+  warm:
+    runs-on: ubuntu-latest
+    needs: resolve
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Android NDK
+        id: ndk-cache
+        uses: actions/cache@v4
+        with:
+          path: turnip_workdir/android-ndk-r29
+          key: ndk-r29-${{ runner.os }}
+
+      - name: Download Android NDK
+        if: ${{ steps.ndk-cache.outputs.cache-hit != 'true' }}
+        run: |
+          # 必须与 build_turnip.sh 里的 NDK 下载完全一致（同一 r29 zip、同一解压目标），
+          # 因为 build_turnip.sh 看到目录已存在就跳过自己的下载；布局不一致会直接构建失败。
+          mkdir -p turnip_workdir
+          for i in 1 2 3; do
+            curl -fSL --retry 3 -o /tmp/ndk.zip \
+              https://dl.google.com/android/repository/android-ndk-r29-linux.zip && break
+            echo "NDK download attempt $i failed, retrying in 20 s"; sleep 20
+          done
+          unzip -q /tmp/ndk.zip -d turnip_workdir
+          rm -f /tmp/ndk.zip
+          test -x turnip_workdir/android-ndk-r29/ndk-build && echo "NDK ready"
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Gradle
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('fcl-plugin/gradle/wrapper/gradle-wrapper.properties', 'fcl-plugin/**/*.gradle.kts', 'fcl-plugin/gradle.properties', 'fcl-plugin/gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Warm Gradle
+        if: ${{ steps.cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        run: |
+          chmod +x fcl-plugin/gradlew
+          cd fcl-plugin
+          ./gradlew --no-daemon --console=plain help
+
   # Package each verified driver into an FCL driver-plugin APK. Independent of the other variants:
   # one failed APK drops that APK, not the release.
   fcl:
     runs-on: ubuntu-latest
-    needs: [resolve, build]
+    needs: [resolve, build, warm]
     # A variant whose driver failed to build has no artifact, so its APK leg fails on its own; the
     # other variants must still be packaged and published.
     if: ${{ !cancelled() && needs.resolve.result == 'success' }}
@@ -314,8 +369,9 @@ jobs:
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           ZIP=$(ls dist/*.zip | head -1)
-          # FCL-<tag><variant>.apk, from the same name the driver ZIP carries.
-          APK="FCL-$(basename "$ZIP" .zip | sed 's/^Turnip-//').apk"
+          # Turnip-<tag><suffix>.apk: the driver ZIP is already called Turnip-<tag><suffix>.zip,
+          # so the APK just takes that name.
+          APK="$(basename "$ZIP" .zip).apk"
           mkdir -p out
           FCL_VERSION_NAME="$TAG" FCL_VERSION_CODE="$RUN_NUMBER" \
             bash .github/scripts/build_fcl_plugin.sh "$ZIP" "out/$APK" "${{ matrix.id_suffix }}"
@@ -440,6 +496,6 @@ jobs:
           mapfile -t ASSETS < release_assets.txt
           gh release create "$TAG" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "FCL Turnip ${TAG}" \
+            --title "Turnip ${TAG}" \
             --notes-file release_body.md \
             "${ASSETS[@]}"

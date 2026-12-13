@@ -38,7 +38,7 @@ install -D -m 0644 "$work/driver/libvulkan_freedreno.so" \
   "$plugin_dir/app/src/main/jniLibs/arm64-v8a/libvulkan_freedreno.so"
 
 # Resolve the output path against the caller's working directory before the cd below: the workflow
-# passes a relative path ("out/FCL-<tag>.apk") and read it back from the repo root afterwards.
+# passes a relative path ("out/Turnip-<tag>.apk") and read it back from the repo root afterwards.
 out_dir=$(cd "$(dirname "$out_apk")" 2>/dev/null && pwd || { mkdir -p "$(dirname "$out_apk")" && cd "$(dirname "$out_apk")" && pwd; })
 out_apk="$out_dir/$(basename "$out_apk")"
 
